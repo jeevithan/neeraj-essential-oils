@@ -1,0 +1,145 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-brand: "Cinzel", Georgia, serif;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-forest: var(--forest);
+  --color-forest-deep: var(--forest-deep);
+  --color-sage: var(--sage);
+  --color-cream: var(--cream);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-whatsapp: var(--whatsapp);
+}
+
+:root {
+  --radius: 0.875rem;
+  --forest: oklch(0.33 0.05 155);
+  --forest-deep: oklch(0.24 0.04 155);
+  --sage: oklch(0.65 0.05 150);
+  --cream: oklch(0.975 0.013 85);
+  --gold: oklch(0.67 0.13 70);
+  --gold-soft: oklch(0.9 0.06 80);
+  --whatsapp: oklch(0.62 0.15 150);
+  --background: var(--cream);
+  --foreground: oklch(0.25 0 0);
+  --card: oklch(0.99 0.008 85);
+  --card-foreground: oklch(0.25 0 0);
+  --popover: oklch(0.99 0.008 85);
+  --popover-foreground: oklch(0.25 0 0);
+  --primary: var(--forest);
+  --primary-foreground: var(--cream);
+  --secondary: oklch(0.94 0.025 85);
+  --secondary-foreground: var(--forest);
+  --muted: oklch(0.94 0.02 85);
+  --muted-foreground: oklch(0.45 0.02 150);
+  --accent: var(--gold);
+  --accent-foreground: oklch(0.2 0.03 155);
+  --destructive: oklch(0.55 0.2 27);
+  --destructive-foreground: var(--cream);
+  --border: oklch(0.88 0.03 80);
+  --input: oklch(0.86 0.03 80);
+  --ring: var(--gold);
+  --shadow-soft: 0 10px 30px -14px oklch(0.33 0.05 155 / 0.35);
+}
+
+@layer base {
+  * { border-color: var(--color-border); }
+  html { -webkit-text-size-adjust: 100%; }
+  body { background-color: var(--color-background); color: var(--color-foreground); font-family: var(--font-sans); overflow-x: hidden; }
+  h1, h2, h3, h4 { font-family: var(--font-display); color: var(--color-forest); letter-spacing: -0.01em; }
+}
+
+@utility shadow-soft { box-shadow: var(--shadow-soft); }
+@utility gold-rule {
+  display: flex; align-items: center; gap: 1rem; justify-content: center;
+  &::before, &::after { content: ""; height: 1px; flex: 1; max-width: 6rem; background: var(--gold); opacity: .7; }
+}
+@utility container-x { width: 100%; max-width: 80rem; margin-inline: auto; padding-inline: 1rem; @media (min-width: 768px) { padding-inline: 1.5rem; } }
+@utility no-scrollbar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+@utility btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem; border-radius: 9999px;
+  padding: .7rem 1.25rem; font-weight: 600; font-size: .9rem; transition: all .2s; min-height: 44px; cursor: pointer;
+  &:disabled { opacity: .5; cursor: not-allowed; }
+}
+@utility btn-primary { background: var(--forest); color: var(--cream); &:hover { background: var(--forest-deep); } }
+@utility btn-gold { background: var(--gold); color: var(--forest-deep); &:hover { filter: brightness(1.07); } }
+@utility btn-outline { border: 1.5px solid var(--forest); color: var(--forest); &:hover { background: var(--forest); color: var(--cream); } }
+@utility btn-hero { border: 1.5px solid var(--gold); color: var(--gold-soft); &:hover { background: var(--gold); color: var(--forest-deep); } }
+@utility btn-wa { background: var(--whatsapp); color: white; &:hover { filter: brightness(1.06); } }
+@utility field {
+  width: 100%; min-width: 0; border: 1px solid var(--input); background: var(--card); border-radius: .6rem;
+  padding: .7rem .85rem; font-size: 16px; min-height: 46px;
+  &:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+}
+@utility chip {
+  border: 1px solid var(--border); border-radius: 9999px; padding: .35rem .8rem; font-size: .8rem; font-weight: 500; background: var(--card);
+  &[data-active="true"] { background: var(--forest); color: var(--cream); border-color: var(--forest); }
+}
+
+.product-image-subject {
+  filter: drop-shadow(0 12px 9px color-mix(in oklab, var(--forest-deep) 36%, transparent));
+  transform-origin: center bottom;
+}
+
+/* Nilgiris mist: very soft sage/cool-grey fog washes behind page content (content stays on cream cards). */
+@utility nilgiri-mist {
+  background-image:
+    radial-gradient(60rem 22rem at 10% 0%, oklch(0.9 0.025 160 / 0.55), transparent 70%),
+    radial-gradient(50rem 26rem at 95% 35%, oklch(0.92 0.012 230 / 0.5), transparent 70%),
+    radial-gradient(60rem 24rem at 20% 85%, oklch(0.9 0.03 150 / 0.4), transparent 70%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .product-image-zoom {
+    transition: transform 280ms cubic-bezier(0.2, 0.65, 0.3, 1);
+  }
+
+  .product-image-zoom:hover,
+  .group:hover .product-image-zoom {
+    transform: scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-image-zoom {
+    transition: none;
+    animation: none;
+  }
+}
+
+
+
+/* Gift box: bottles sit behind the window; a faint sheen reads as clear film. */
+.gift-box-bottle { filter: drop-shadow(0 2px 2px color-mix(in oklab, var(--foreground) 35%, transparent)); }
+.gift-box-window-sheen { background: linear-gradient(115deg, color-mix(in oklab, var(--background) 22%, transparent) 0%, transparent 28%, transparent 62%, color-mix(in oklab, var(--background) 12%, transparent) 100%); }
+.gift-box-shadow { filter: drop-shadow(0 10px 14px color-mix(in oklab, var(--foreground) 22%, transparent)); }
