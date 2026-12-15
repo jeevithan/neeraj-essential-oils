@@ -6,13 +6,13 @@ import { ArrowRight } from "lucide-react";
 import { BUSINESS, inr } from "@/data/catalog";
 import { useCart } from "@/lib/cart";
 import { orderTotals, isValidMobile, isValidPin, savePendingOrder, type Customer } from "@/lib/order";
-import { reserveOrderReference } from "@/lib/order-reference.functions";
+import { createRazorpayOrder } from "@/lib/payment.functions";
 import { PageHeader } from "@/components/Layout";
 import { CartProgressBar } from "@/components/CartProgressBar";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/checkout")({
-  head: () => ({ meta: [{ title: "Checkout — Neeraj Essential Oil" }, { name: "description", content: "Enter your delivery address and pay easily by UPI." }, { property: "og:title", content: "Checkout — Neeraj Essential Oil" }, { property: "og:description", content: "Complete your order and pay by UPI." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [{ title: "Checkout — Neeraj Essential Oil" }, { name: "description", content: "Enter your delivery address and pay securely online." }, { property: "og:title", content: "Checkout — Neeraj Essential Oil" }, { property: "og:description", content: "Complete your order and pay securely online." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }, { name: "robots", content: "noindex" }] }),
   component: Checkout,
 });
 
@@ -30,7 +30,7 @@ function Checkout() {
   const [submitting, setSubmitting] = useState(false);
   const requestToken = useRef<string | null>(null);
   const submitLock = useRef(false);
-  const reserveReference = useServerFn(reserveOrderReference);
+  const createOrder = useServerFn(createRazorpayOrder);
 
   useEffect(() => {
     try { const s = localStorage.getItem(SAVE_KEY); if (s) setC((p) => ({ ...p, ...JSON.parse(s) })); } catch {}
@@ -74,12 +74,17 @@ function Checkout() {
         submitLock.current = true;
         setSubmitting(true);
         try {
+          if (hasUnpriced) { toast.error("An item in your cart needs its price confirmed on WhatsApp before online payment."); return; }
           requestToken.current ??= crypto.randomUUID();
-          const { orderId } = await reserveReference({ data: { requestToken: requestToken.current } });
+          const result = await createOrder({ data: { requestToken: requestToken.current, customer: c, lines: items.map((i) => ({ key: i.key, qty: i.qty })) } });
+          if (!result.ok) { toast.error(result.error); return; }
           if (remember) { const { notes, giftMessage, ...rest } = c; localStorage.setItem(SAVE_KEY, JSON.stringify(rest)); } else localStorage.removeItem(SAVE_KEY);
-          savePendingOrder({ id: orderId, c, items, subtotal, code: code || undefined, hasUnpriced, paidConfirmed: false });
+          savePendingOrder({
+            id: result.orderId, c, items, subtotal, code: code || undefined, hasUnpriced: false, requestToken: requestToken.current, paid: result.status === "paid",
+            ...(result.razorpayOrderId ? { payment: { razorpayOrderId: result.razorpayOrderId, amountPaise: result.amountPaise, currency: result.currency, keyId: result.keyId } } : {}),
+          });
           window.scrollTo({ top: 0 });
-          await navigate({ to: "/pay", search: { order: orderId, amount: String(totals.payable) } });
+          await navigate({ to: "/pay", search: { order: result.orderId } });
         } catch {
           toast.error("Could not prepare your payment. Your cart is safe — please try again.");
         } finally {

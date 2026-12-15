@@ -13,7 +13,12 @@ export type PendingOrder = {
   subtotal: number;
   code?: string;
   hasUnpriced: boolean;
-  paidConfirmed?: boolean;
+  /** One-time token that ties this browser to the stored order. */
+  requestToken?: string;
+  /** Set by the server when the Razorpay order is created; the amount is never taken from the browser. */
+  payment?: { razorpayOrderId: string; amountPaise: number; currency: string; keyId: string };
+  /** True only after the server has verified the payment. */
+  paid?: boolean;
 };
 
 const PENDING_KEY = "ne-pending-order-v1";
@@ -82,14 +87,10 @@ export function buildOrderMessage(o: {
     c.giftMessage ? `\nGift message: ${c.giftMessage}` : "",
     c.notes ? `Order notes: ${c.notes}` : "",
     ``,
-    `Payment: Paid via UPI (please verify & confirm order)`,
-    `Payment screenshot attached below:`,
+    `Payment: online via Razorpay`,
   ];
   return lines.filter((l, i, a) => !(l === "" && a[i - 1] === "")).filter((l) => l !== undefined).join("\n").replace(/\n{3,}/g, "\n\n");
 }
-
-export const upiUri = (upi: string, payee: string, amount: string, orderId: string) =>
-  `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(payee)}${amount ? `&am=${encodeURIComponent(amount)}` : ""}${orderId ? `&tn=${encodeURIComponent(orderId)}` : ""}&cu=INR`;
 
 export const SHIPPING_FEE = 100;
 export const FREE_SHIPPING_AT = 3000;

@@ -30,14 +30,129 @@ export type Database = {
         }
         Relationships: []
       }
+      order_server_tokens: {
+        Row: {
+          created_at: string
+          label: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          label: string
+          token_hash: string
+        }
+        Update: {
+          created_at?: string
+          label?: string
+          token_hash?: string
+        }
+        Relationships: []
+      }
+      orders: {
+        Row: {
+          amount_paise: number
+          created_at: string
+          currency: string
+          customer: NonNullable<Json>
+          discount: number
+          discount_percent: number
+          id: string
+          items: NonNullable<Json>
+          paid_at: string | null
+          payable: number
+          razorpay_order_id: string | null
+          razorpay_payment_id: string | null
+          request_token: string
+          shipping: number
+          status: string
+          subtotal: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_paise: number
+          created_at?: string
+          currency?: string
+          customer: NonNullable<Json>
+          discount: number
+          discount_percent: number
+          id: string
+          items: NonNullable<Json>
+          paid_at?: string | null
+          payable: number
+          razorpay_order_id?: string | null
+          razorpay_payment_id?: string | null
+          request_token: string
+          shipping: number
+          status?: string
+          subtotal: number
+          updated_at?: string
+        }
+        Update: {
+          amount_paise?: number
+          created_at?: string
+          currency?: string
+          customer?: NonNullable<Json>
+          discount?: number
+          discount_percent?: number
+          id?: string
+          items?: NonNullable<Json>
+          paid_at?: string | null
+          payable?: number
+          razorpay_order_id?: string | null
+          razorpay_payment_id?: string | null
+          request_token?: string
+          shipping?: number
+          status?: string
+          subtotal?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      attach_razorpay_order: {
+        Args: {
+          _order_id: string
+          _razorpay_order_id: string
+          _server_token: string
+        }
+        Returns: Json
+      }
+      get_order_for_server: {
+        Args: {
+          _order_id?: string
+          _razorpay_order_id?: string
+          _server_token: string
+        }
+        Returns: Json
+      }
+      mark_order_paid: {
+        Args: {
+          _amount_paise: number
+          _order_id: string
+          _razorpay_order_id: string
+          _razorpay_payment_id: string
+          _server_token: string
+        }
+        Returns: boolean
+      }
+      order_server_token_ok: { Args: { _token: string }; Returns: boolean }
+      register_order_server_token: {
+        Args: { _label: string; _token: string }
+        Returns: undefined
+      }
       reserve_order_reference: {
         Args: { p_request_token: string }
         Returns: number
+      }
+      save_pending_order: {
+        Args: { _order: Json; _server_token: string }
+        Returns: Json
       }
     }
     Enums: {

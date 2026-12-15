@@ -1,110 +1,147 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import QRCode from "qrcode";
-import { toast } from "sonner";
-import { Camera, CheckCircle2, Clock, Copy, MessageCircle, QrCode, Smartphone } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { CheckCircle2, Lock, MessageCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { BUSINESS, inr, waLink } from "@/data/catalog";
 import { useCart } from "@/lib/cart";
-import { buildOrderMessage, DISCOUNT_OFFER_TEXT, SHIPPING_OFFER_TEXT, loadPendingOrder, orderTotals, savePendingOrder, upiUri, type PendingOrder } from "@/lib/order";
+import { DISCOUNT_OFFER_TEXT, SHIPPING_OFFER_TEXT, loadPendingOrder, savePendingOrder, type PendingOrder } from "@/lib/order";
+import { checkPaymentStatus, verifyRazorpayPayment } from "@/lib/payment.functions";
 import { PageHeader } from "@/components/Layout";
 import { OrderSummaryCard } from "@/components/OrderSummaryCard";
 
+type CheckoutResponse = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
+type CheckoutInstance = { open(): void; on(event: "payment.failed", cb: (r: { error?: { description?: string } }) => void): void };
+declare global {
+  interface Window { Razorpay?: new (options: Record<string, unknown>) => CheckoutInstance }
+}
+
+const CHECKOUT_SCRIPT = "https://checkout.razorpay.com/v1/checkout.js";
+function loadCheckout(): Promise<boolean> {
+  if (window.Razorpay) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const script = document.createElement("script");
+    script.src = CHECKOUT_SCRIPT;
+    script.onload = () => resolve(!!window.Razorpay);
+    script.onerror = () => { script.remove(); resolve(false); };
+    document.head.appendChild(script);
+  });
+}
+
 export const Route = createFileRoute("/pay")({
-  validateSearch: (s: { order?: unknown; amount?: unknown }): { order?: string; amount?: string } => ({
-    order: typeof s.order === "string" ? s.order : undefined,
-    amount: typeof s.amount === "number" ? String(s.amount) : typeof s.amount === "string" ? s.amount.replace(/^"|"$/g, "") : undefined,
-  }),
-  head: () => ({ meta: [{ title: "Pay by UPI — NEERAJ ESSENTIAL OIL" }, { name: "description", content: "Complete your UPI payment and share your payment screenshot with Neeraj Essential Oil for confirmation." }, { property: "og:title", content: "Pay by UPI — NEERAJ ESSENTIAL OIL" }, { property: "og:description", content: "Direct UPI payment and order confirmation for Neeraj Essential Oil." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }], links: [{ rel: "canonical", href: "/pay" }] }),
+  validateSearch: (s: { order?: unknown }): { order?: string } => ({ order: typeof s.order === "string" ? s.order : typeof s.order === "number" ? String(s.order) : undefined }),
+  head: () => ({ meta: [{ title: "Secure Payment — NEERAJ ESSENTIAL OIL" }, { name: "description", content: "Complete your Neeraj Essential Oil order with secure online payment through Razorpay." }, { property: "og:title", content: "Secure Payment — NEERAJ ESSENTIAL OIL" }, { property: "og:description", content: "Secure online payment and automatic order confirmation for Neeraj Essential Oil." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }, { name: "robots", content: "noindex" }] }),
   component: Pay,
 });
+
+function HelpLink({ orderId }: { orderId?: string }) {
+  return (
+    <a className="btn btn-wa w-full" target="_blank" rel="noreferrer" href={waLink(orderId ? `Hello, I need help with my order ${orderId}.` : "Hello, I need help with my order.")}>
+      <MessageCircle className="h-4 w-4" />Need help? WhatsApp {BUSINESS.whatsappDisplay}
+    </a>
+  );
+}
 
 function Pay() {
   const s = Route.useSearch();
   const { clear } = useCart();
+  const verify = useServerFn(verifyRazorpayPayment);
+  const check = useServerFn(checkPaymentStatus);
   const [pending, setPending] = useState<PendingOrder | null>(null);
-  const [order, setOrder] = useState(s.order ?? "");
-  const [amount, setAmount] = useState(s.amount ?? "");
-  const [qr, setQr] = useState("");
-  const [showMobileQr, setShowMobileQr] = useState(false);
-  const [view, setView] = useState<"pay" | "confirmed">("pay");
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState<"" | "opening" | "checking">("");
+  const [note, setNote] = useState("");
 
-  useEffect(() => {
-    const loaded = loadPendingOrder(s.order);
-    if (loaded) {
-      setPending(loaded);
-      setOrder(loaded.id);
-      setAmount(String(orderTotals(loaded.subtotal).payable));
-      if (loaded.paidConfirmed) setView("confirmed");
-    }
-  }, [s.order]);
-
-  const amt = /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) > 0 ? amount : "";
-  const uri = upiUri(BUSINESS.upiId, BUSINESS.upiPayee, amt, order.trim());
-  useEffect(() => { QRCode.toDataURL(uri, { width: 320, margin: 1, color: { dark: "#1F3D2B", light: "#FFFFFF" } }).then(setQr); }, [uri]);
-
-  const copyUpi = async () => {
-    await navigator.clipboard.writeText(BUSINESS.upiId).catch(() => {});
-    toast.success("UPI ID copied");
+  // The cart is emptied only here, after the server has verified the payment.
+  const markPaid = (o: PendingOrder) => {
+    const done = { ...o, paid: true };
+    savePendingOrder(done);
+    setPending(done);
+    clear();
+    setNote("");
+    window.scrollTo({ top: 0 });
   };
 
-  if (pending && view === "confirmed") {
-    const totals = orderTotals(pending.subtotal);
-    const message = buildOrderMessage({
-      id: pending.id,
-      c: pending.c,
-      items: pending.items,
-      subtotal: pending.subtotal,
-      code: pending.code,
-      hasUnpriced: pending.hasUnpriced,
+  const recheck = async (o: PendingOrder, ifUnpaid: string) => {
+    if (!o.requestToken) return;
+    setBusy("checking");
+    try {
+      const r = await check({ data: { orderId: o.id, requestToken: o.requestToken } });
+      if (r.ok && r.status === "paid") markPaid(o);
+      else setNote(r.ok ? ifUnpaid : r.error);
+    } catch {
+      setNote(ifUnpaid || "We could not check your payment just now. Please try again in a moment.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  useEffect(() => {
+    const o = loadPendingOrder(s.order);
+    setPending(o);
+    setLoaded(true);
+    // Shoppers who paid in a UPI app may come back without the payment window telling us.
+    if (o && !o.paid && o.payment) void recheck(o, "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.order]);
+
+  const pay = async (o: PendingOrder) => {
+    if (!o.payment || !o.requestToken) return;
+    const { payment, requestToken } = o;
+    setNote("");
+    setBusy("opening");
+    if (!(await loadCheckout()) || !window.Razorpay) {
+      setBusy("");
+      setNote("The payment window could not be loaded. Please check your connection and try again.");
+      return;
+    }
+    const rzp = new window.Razorpay({
+      key: payment.keyId, order_id: payment.razorpayOrderId, amount: payment.amountPaise, currency: payment.currency,
+      name: "Neeraj Essential Oil", description: `Order ${o.id}`,
+      prefill: { name: o.c.name, contact: o.c.mobile, ...(o.c.email ? { email: o.c.email } : {}) },
+      notes: { order_id: o.id },
+      theme: { color: "#1F3D2B" },
+      handler: async (r: CheckoutResponse) => {
+        setBusy("checking");
+        try {
+          const result = await verify({ data: { orderId: o.id, requestToken, razorpayOrderId: r.razorpay_order_id, razorpayPaymentId: r.razorpay_payment_id, razorpaySignature: r.razorpay_signature } });
+          if (result.ok && result.status === "paid") markPaid(o);
+          else setNote(result.ok ? "Your payment is still being processed. Tap “Check payment status” in a minute — you do not need to pay again." : result.error);
+        } catch {
+          setNote("We could not confirm your payment just now. Tap “Check payment status” — you do not need to pay again.");
+        } finally {
+          setBusy("");
+        }
+      },
+      modal: { ondismiss: () => void recheck(o, "Payment was not completed. Your order is saved — you can try again.") },
     });
+    rzp.on("payment.failed", (r) => setNote(r.error?.description || "The payment failed. No order has been confirmed — please try again."));
+    setBusy("");
+    rzp.open();
+  };
+
+  if (!loaded) return <PageHeader title="Secure Payment" />;
+
+  if (pending?.paid) {
     return (
       <>
-        <PageHeader title="Share Order & Payment Proof" sub={`Order ID: ${pending.id}`} />
+        <PageHeader title="Order Confirmed" sub={`Order ID: ${pending.id}`} />
         <div className="container-x grid gap-6 py-6 lg:grid-cols-2 lg:py-10">
           <div className="space-y-4">
-            <div className="rounded-2xl border border-gold/50 bg-secondary/70 p-5">
+            <div className="rounded-2xl border border-forest/30 bg-secondary/70 p-5">
               <div className="flex items-start gap-3">
-                <Clock className="mt-0.5 h-5 w-5 shrink-0 text-gold" />
+                <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-forest" />
                 <div className="space-y-1 text-sm">
-                  <p className="font-semibold text-forest">Status: Awaiting Payment Verification</p>
+                  <p className="text-base font-semibold text-forest">Payment received — thank you!</p>
                   <p className="text-muted-foreground">
-                    Share your order details below on WhatsApp and attach your UPI payment screenshot. Once Neeraj Essential Oil verifies your payment of <b>{inr(totals.payable)}</b>, we will send you a confirmation message on WhatsApp.
+                    {pending.payment ? <>Your payment of <b>{inr(pending.payment.amountPaise / 100)}</b> is verified and </> : "Your payment is verified and "}
+                    order <b>{pending.id}</b> is confirmed. Please keep this order number. We dispatch within 2–3 days.
                   </p>
                 </div>
               </div>
             </div>
-            <div className="space-y-4 rounded-2xl border bg-card p-5">
-              <div className="flex items-start gap-3 rounded-xl bg-secondary p-3.5 text-sm">
-                <Camera className="mt-0.5 h-5 w-5 shrink-0 text-forest" />
-                <div>
-                  <p className="font-semibold text-forest">Attach your payment screenshot in WhatsApp</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">Tap below to open WhatsApp with your full delivery address and items pre-filled, then attach your UPI payment screenshot before sending.</p>
-                </div>
-              </div>
-              <a className="btn btn-wa w-full text-base" href={waLink(message)} target="_blank" rel="noreferrer">
-                <MessageCircle className="h-5 w-5" />Share Order & Screenshot on WhatsApp
-              </a>
-              <button
-                className="btn btn-outline w-full"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(message);
-                    toast.success("Order details copied! Paste in WhatsApp with your payment screenshot.");
-                  } catch {
-                    toast.error("Could not copy — please select and copy the text below.");
-                  }
-                }}
-              >
-                <Copy className="h-4 w-4" />Copy Order Details
-              </button>
-              <details className="rounded-lg bg-secondary/60 p-3 text-xs">
-                <summary className="cursor-pointer font-medium text-forest">Preview WhatsApp message</summary>
-                <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap">{message}</pre>
-              </details>
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm">
-                <button onClick={() => setView("pay")} className="text-forest underline">Back to UPI payment</button>
-                <Link to="/shop" className="text-forest underline">Continue shopping</Link>
-              </div>
+            <div className="space-y-3 rounded-2xl border bg-card p-5">
+              <HelpLink orderId={pending.id} />
+              <Link to="/shop" className="btn btn-outline w-full">Continue shopping</Link>
             </div>
           </div>
           <OrderSummaryCard o={pending} />
@@ -114,55 +151,41 @@ function Pay() {
   }
 
   if (pending) {
-    const totals = orderTotals(pending.subtotal);
+    const amount = pending.payment ? inr(pending.payment.amountPaise / 100) : "";
     return (
       <>
-        <PageHeader title="Complete UPI Payment" sub={`Order ID: ${pending.id}`} />
+        <PageHeader title="Complete Your Payment" sub={`Order ID: ${pending.id}`} />
         <div className="container-x grid gap-6 py-6 lg:grid-cols-2 lg:py-10">
           <div className="space-y-4">
             <div className="space-y-4 rounded-2xl border bg-card p-5">
-              <div className="rounded-xl bg-secondary/70 p-4 text-center">
-                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Total Payable</p>
-                <p className="mt-1 font-display text-3xl font-semibold text-forest">{inr(totals.payable)}{pending.hasUnpriced && " + TBC"}</p>
-                <p className="mt-1 text-xs text-muted-foreground">Paying to <b>{BUSINESS.upiPayee}</b> ({BUSINESS.upiId})</p>
-              </div>
-              <a className="btn btn-primary w-full text-base" href={uri}>
-                <Smartphone className="h-5 w-5" />Pay {inr(totals.payable)} with UPI App
-              </a>
-              <p className="text-center text-xs text-muted-foreground">
-                Opens Google Pay, PhonePe, Paytm or any UPI app with Neeraj Essential Oil and {inr(totals.payable)} pre-filled.
-              </p>
-              <div className={showMobileQr ? "block" : "hidden md:block"}>
-                <div className="mx-auto w-fit rounded-2xl border bg-card p-3">
-                  {qr && <img src={qr} alt="UPI payment QR code for Neeraj Essential Oil" width={220} height={220} className="h-56 w-56" />}
-                </div>
-                <p className="mt-2 text-center text-xs text-muted-foreground">Scan with any UPI app on your phone</p>
-              </div>
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <button className="btn btn-outline" onClick={copyUpi}><Copy className="h-4 w-4" />Copy UPI ID</button>
-                <button type="button" className="btn btn-outline md:hidden" onClick={() => setShowMobileQr((v) => !v)}>
-                  <QrCode className="h-4 w-4" />{showMobileQr ? "Hide QR Code" : "Paying from another phone? Show QR"}
-                </button>
-              </div>
+              {pending.payment ? (
+                <>
+                  <div className="rounded-xl bg-secondary/70 p-4 text-center">
+                    <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Total Payable</p>
+                    <p className="mt-1 font-display text-3xl font-semibold text-forest">{amount}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Paying to <b>Neeraj Essential Oil</b></p>
+                  </div>
+                  <button type="button" className="btn btn-primary w-full text-base" disabled={busy !== ""} onClick={() => void pay(pending)}>
+                    <Lock className="h-5 w-5" />{busy === "opening" ? "Opening secure payment…" : busy === "checking" ? "Checking payment…" : `Pay ${amount} Securely`}
+                  </button>
+                  <p className="flex items-center justify-center gap-1.5 text-center text-xs text-muted-foreground">
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-forest" />Secure payment by Razorpay. Choose your payment method in the next step.
+                  </p>
+                  {note && <p role="alert" className="rounded-xl border border-gold/50 bg-secondary/70 p-3 text-sm text-forest">{note}</p>}
+                  <button type="button" className="btn btn-outline w-full" disabled={busy !== ""} onClick={() => void recheck(pending, "No payment has been received for this order yet.")}>
+                    <RefreshCw className="h-4 w-4" />Already paid? Check payment status
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-muted-foreground">This order needs to be prepared again for online payment. Your cart and details are safe.</p>
+                  <Link to="/checkout" className="btn btn-primary w-full">Return to checkout</Link>
+                </>
+              )}
             </div>
             <div className="space-y-3 rounded-2xl border border-forest/25 bg-secondary/60 p-5">
-              <h2 className="text-lg">Completed payment in your UPI app?</h2>
-              <p className="text-sm text-muted-foreground">
-                Take a screenshot of the payment receipt, then tap below to share your order details and payment screenshot on WhatsApp so Neeraj can verify and confirm your order.
-              </p>
-              <button
-                className="btn btn-wa w-full"
-                onClick={() => {
-                  const updated: PendingOrder = { ...pending, paidConfirmed: true };
-                  savePendingOrder(updated);
-                  setPending(updated);
-                  clear();
-                  setView("confirmed");
-                  window.scrollTo({ top: 0 });
-                }}
-              >
-                <CheckCircle2 className="h-5 w-5" />I Have Paid — Share Order & Screenshot
-              </button>
+              <p className="text-sm text-muted-foreground">Your order is confirmed automatically as soon as your payment is verified. Your cart stays saved until then.</p>
+              <HelpLink orderId={pending.id} />
             </div>
           </div>
           <OrderSummaryCard o={pending} allowEdit />
@@ -173,34 +196,22 @@ function Pay() {
 
   return (
     <>
-      <PageHeader title="Pay by UPI" sub="Pay directly via UPI, then share your payment screenshot on WhatsApp for order confirmation." />
+      <PageHeader title="Secure Payment" sub="Pay online at checkout. Your order is confirmed as soon as the payment is verified." />
       <div className="container-x grid gap-6 py-6 md:grid-cols-2 lg:py-10">
         <div className="space-y-4 rounded-2xl border bg-card p-5">
-          <label className="block text-sm"><span className="font-medium text-forest">Order ID</span><input value={order} onChange={(e) => setOrder(e.target.value.slice(0, 30))} placeholder="0001" className="field mt-1" /></label>
-          <label className="block text-sm"><span className="font-medium text-forest">Amount (₹)</span><input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" placeholder="Enter order amount" className="field mt-1" /></label>
-          <a className="btn btn-primary w-full" href={uri}><Smartphone className="h-4 w-4" />{amt ? `Pay ₹${amt} with UPI App` : "Pay with UPI App"}</a>
-          <div className={showMobileQr ? "block" : "hidden md:block"}>
-            <div className="mx-auto w-fit rounded-2xl border bg-card p-3">{qr && <img src={qr} alt="UPI payment QR code for Neeraj Essential Oil" width={240} height={240} className="h-60 w-60" />}</div>
-          </div>
-          <p className="text-center text-sm">UPI ID: <b className="break-all">{BUSINESS.upiId}</b></p>
-          <div className="flex flex-wrap justify-center gap-2">
-            <button className="btn btn-outline" onClick={copyUpi}><Copy className="h-4 w-4" />Copy UPI ID</button>
-            <button type="button" className="btn btn-outline md:hidden" onClick={() => setShowMobileQr((v) => !v)}>
-              <QrCode className="h-4 w-4" />{showMobileQr ? "Hide QR Code" : "Show QR Code"}
-            </button>
-          </div>
-          <a className="btn btn-wa w-full" target="_blank" rel="noreferrer" href={waLink(`Hello, I have made a UPI payment.\nOrder ID: ${order || "-"}\nAmount: ₹${amt || "-"}\nPlease find the payment screenshot attached below:`)}><MessageCircle className="h-4 w-4" />Share Payment Screenshot on WhatsApp</a>
+          <p className="text-sm text-muted-foreground">There is no order waiting for payment on this device. Add items to your cart and continue to checkout to pay.</p>
+          <Link to="/cart" className="btn btn-primary w-full">Go to cart</Link>
+          <Link to="/shop" className="btn btn-outline w-full">Shop now</Link>
+          <HelpLink />
         </div>
         <div className="space-y-4 text-sm leading-relaxed">
           <div className="rounded-2xl bg-secondary/70 p-5">
             <h2 className="text-lg">How to pay</h2>
             <ol className="mt-2 list-decimal space-y-1 pl-5">
               <li>Add items to your cart and enter your delivery details at checkout.</li>
-              <li>Tap "Pay with UPI App" on your phone (or scan the QR on desktop) to pay {BUSINESS.upiPayee}.</li>
-              <li>Share your order details and payment screenshot with us on WhatsApp.</li>
-              <li>Neeraj Essential Oil verifies your payment and sends a WhatsApp message confirming your order.</li>
+              <li>Tap the pay button and choose your payment method in the secure Razorpay window.</li>
+              <li>Your order is confirmed on screen as soon as the payment is verified.</li>
             </ol>
-            <p className="mt-3 text-muted-foreground">Orders are confirmed only after Neeraj Essential Oil verifies the payment in our bank account.</p>
           </div>
           <div className="rounded-2xl border bg-card p-5">
             <h2 className="text-lg">Discounts & Shipping</h2>
