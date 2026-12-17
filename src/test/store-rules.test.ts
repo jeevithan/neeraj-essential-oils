@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getProduct, perMl, savingVsSmallest, bestValueIndex, minPrice } from "@/data/catalog";
 import { cartSubtotal } from "@/lib/cart";
-import { makeOrderId, isValidMobile, isValidPin, upiUri } from "@/lib/order";
+import { makeOrderId, isValidMobile, isValidPin } from "@/lib/order";
 
 describe("store rules", () => {
   it("eucalyptus prices match the catalogue", () => {
@@ -95,11 +95,6 @@ describe("store rules", () => {
     expect(isValidPin("643102")).toBe(true);
     expect(isValidPin("04310")).toBe(false);
   });
-  it("UPI link uses owner UPI id and order", () => {
-    expect(upiUri("a@okicici", "Neeraj Essential Oil", "350", "NE-1")).toBe(
-      "upi://pay?pa=a%40okicici&pn=Neeraj%20Essential%20Oil&am=350&tn=NE-1&cu=INR",
-    );
-  });
 });
 
 import { buildOrderMessage, cartRewardProgress, discountPercent, orderTotals } from "@/lib/order";
@@ -165,7 +160,7 @@ describe("store updates", () => {
 
   it("updates payment FAQ and removes Pay after delivery from order message", () => {
     const payFaq = FAQS.find((f) => f.q === "How do I pay?");
-    expect(payFaq?.a).toMatch(/UPI app at checkout.*payment screenshot on WhatsApp/i);
+    expect(payFaq?.a).toMatch(/online at checkout through Razorpay.*confirmed automatically/i);
     expect(FAQS.some((f) => /pay after/i.test(`${f.q} ${f.a}`))).toBe(false);
     const msg = buildOrderMessage({
       id: "NE-20261203-1234",
@@ -175,7 +170,7 @@ describe("store updates", () => {
       hasUnpriced: false,
     });
     expect(msg).not.toMatch(/pay after delivery/i);
-    expect(msg).toMatch(/Payment screenshot attached below/i);
+    expect(msg).not.toMatch(/screenshot/i);
   });
 
   it("configures Instagram link and 6 gallery posts while keeping existing Google review & UPI details", () => {

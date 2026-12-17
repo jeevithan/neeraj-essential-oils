@@ -32,3 +32,11 @@
 - [x] Clarify build-before-deploy and generated Worker paths; validate the workflow without deploying.
 - [x] Confirm only publishable backend settings are present, preserve the platform-managed environment file, and verify the final production build, tests and runtime preview.
 - [ ] Add `.env` to the managed ignore rules and untrack it per owner approval (blocked: the platform refuses both changes and requires its generated `.env` to stay tracked).
+
+## Razorpay checkout
+- [x] Stage 1: trusted server pricing, server-side Razorpay order creation, server key registered with order storage.
+- [x] Stage 2: Razorpay Checkout on the payment page, server signature verification, webhook, paid receipt; replace UPI/screenshot steps.
+- [x] Stage 3 documentation: payment wording already updated; document Cloudflare build/runtime settings, four Worker secrets, signed webhook and release checklist.
+- [ ] Provider token handoff and registration (blocked: provider-specific ORDER_SERVER_TOKEN must be securely supplied and registered through privileged backend access).
+- [ ] Real Razorpay Test Mode acceptance: successful, failed, cancelled, delayed and duplicate flows on mobile/desktop, including database readback (blocked: isolated provider Worker, registered token and merchant Test Mode keys are not available here).
+- [ ] Production deployment/live verification (blocked: explicit owner approval after Test Mode acceptance; intentionally not deployed).

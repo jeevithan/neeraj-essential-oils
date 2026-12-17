@@ -16,7 +16,7 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "NEERAJ ESSENTIAL OIL — Pure Oils from the Nilgiris, Coonoor" },
-      { name: "description", content: "Shop steam-distilled Eucalyptus, Lemon Grass, Lavender and more from Coonoor. Easy UPI checkout with 5–20% subtotal discounts and free shipping from ₹3,000. Dispatch in 2–3 days, pan-India shipping." },
+      { name: "description", content: "Shop steam-distilled Eucalyptus, Lemon Grass, Lavender and more from Coonoor. Secure online checkout with 5–20% subtotal discounts and free shipping from ₹3,000. Dispatch in 2–3 days, pan-India shipping." },
       { property: "og:title", content: "NEERAJ ESSENTIAL OIL — Pure Oils from the Nilgiris" },
       { property: "og:description", content: "Steam-distilled in Coonoor. Trusted for decades. Order online or on WhatsApp." },
       { property: "og:type", content: "website" },
@@ -56,7 +56,7 @@ function Home() {
             [ShieldCheck, "Quality Assured", "with Certificates"],
             [IndianRupee, "Best Price Guarantee", "Compare & Save"],
             [Truck, "Fast Dispatch", "Within 2–3 Days"],
-            [Handshake, "Easy UPI Payment", "Pay by UPI & share receipt on WhatsApp."],
+            [Handshake, "Secure Online Payment", "Pay safely at checkout through Razorpay."],
           ].map(([Icon, t, s]: any) => (
             <div key={t} className="flex min-w-0 items-center gap-3 lg:justify-center">
               <Icon className="h-7 w-7 shrink-0 text-forest" strokeWidth={1.5} />
@@ -187,7 +187,7 @@ function Home() {
           <h2 className="gold-rule text-center text-2xl !text-cream sm:text-3xl">Why Customers Trust Us</h2>
           <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
             {[
-              [Leaf, "Decades of experience"], [FlaskConical, "Quality testing"], [Handshake, "Confirmed UPI payment"],
+              [Leaf, "Decades of experience"], [FlaskConical, "Quality testing"], [Handshake, "Secure online payment"],
               [Truck, "Pan-India shipping"], [PackageCheck, "No minimum order"], [ShieldCheck, "Dispatch in 2–3 days"],
             ].map(([Icon, t]: any) => (
               <div key={t} className="flex flex-col items-center gap-2 rounded-xl border border-cream/15 p-4 text-center text-sm">

@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/Layout";
 import { metaFor } from "@/components/InfoPage";
 
 export const Route = createFileRoute("/faq")({
-  head: () => metaFor("/faq", "FAQ — Ordering, Payment & Delivery | NEERAJ ESSENTIAL OIL", "Answers about UPI checkout, payment verification, India Post shipping, discounts, returns and bulk orders."),
+  head: () => metaFor("/faq", "FAQ — Ordering, Payment & Delivery | NEERAJ ESSENTIAL OIL", "Answers about secure online payment, order confirmation, India Post shipping, discounts, returns and bulk orders."),
   component: () => (
     <>
       <PageHeader title="Frequently Asked Questions" />

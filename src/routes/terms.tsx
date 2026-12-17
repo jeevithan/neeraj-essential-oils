@@ -11,8 +11,8 @@ export const Route = createFileRoute("/terms")({
       <PageHeader title="Terms & Conditions" />
       <div className="container-x max-w-3xl space-y-4 py-8 text-sm leading-relaxed">
         {[
-          ["Orders", "Orders are placed through this website. An order is confirmed only after Neeraj Essential Oil verifies your UPI payment and sends an order confirmation message on WhatsApp."],
-          ["Payment", "Pay directly by UPI at checkout, then share your order details and payment screenshot on WhatsApp for verification and confirmation."],
+          ["Orders", "Orders are placed through this website. An order is confirmed only after your online payment is successfully verified."],
+          ["Payment", "Pay online at checkout through Razorpay, using the payment methods shown there. Payments are processed by Razorpay; we do not store card or bank details."],
           ["Prices & descriptions", "Prices and product descriptions may change without notice."],
           ["Order acceptance", "We may refuse, limit or cancel any order, including orders placed by resellers."],
           ["Returns", "Essential and aromatherapy oils cannot be returned or exchanged."],

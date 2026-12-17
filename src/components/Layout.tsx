@@ -82,7 +82,7 @@ function Header() {
       {open && (
         <nav className="border-t bg-background lg:hidden">
           <div className="container-x grid grid-cols-2 gap-1 py-3">
-            {[...NAV, { to: "/bulk-orders", label: "Bulk Orders" }, { to: "/track", label: "Track Parcel" }, { to: "/pay", label: "Pay by UPI" }].map((n) => (
+            {[...NAV, { to: "/bulk-orders", label: "Bulk Orders" }, { to: "/track", label: "Track Parcel" }].map((n) => (
               <Link key={n.to} to={n.to} onClick={() => setOpen(false)} className="rounded-lg px-3 py-2.5 text-sm font-medium text-forest hover:bg-secondary">{n.label}</Link>
             ))}
             <a href={BUSINESS.googleReviewUrl} target="_blank" rel="noreferrer" onClick={() => setOpen(false)} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2.5 text-sm font-medium text-forest hover:bg-secondary">
@@ -110,7 +110,7 @@ function Footer() {
         <div>
           <h4 className="mb-3 text-cream">Quick Links</h4>
           <ul className="grid grid-cols-2 gap-y-1.5 text-sm sm:grid-cols-1">
-            {[["/shop", "Shop"], ["/combos", "Gift Boxes"], ["/spray-pens", "Spray Pens"], ["/bulk-orders", "Bulk Orders"], ["/track", "Track My Parcel"], ["/pay", "Pay by UPI"], ["/about", "About"], ["/faq", "FAQ"]].map(([to, l]) => (
+            {[["/shop", "Shop"], ["/combos", "Gift Boxes"], ["/spray-pens", "Spray Pens"], ["/bulk-orders", "Bulk Orders"], ["/track", "Track My Parcel"], ["/about", "About"], ["/faq", "FAQ"]].map(([to, l]) => (
               <li key={to}><Link to={to} className="hover:text-gold">{l}</Link></li>
             ))}
           </ul>
@@ -139,7 +139,7 @@ function Footer() {
             <li><Link to="/shipping-returns" className="hover:text-gold">Shipping & Returns</Link></li>
             <li><Link to="/contact" className="hover:text-gold">Contact</Link></li>
           </ul>
-          <p className="mt-4 text-sm"><span className="text-gold">UPI:</span> <span className="break-all">{BUSINESS.upiId}</span><br />Pay by UPI at checkout, then share your payment screenshot on WhatsApp for confirmation.</p>
+          <p className="mt-4 text-sm"><span className="text-gold">Secure payment:</span> Pay online at checkout through Razorpay. Your order is confirmed as soon as the payment is verified.</p>
         </div>
       </div>
       <div className="border-t border-cream/15">
